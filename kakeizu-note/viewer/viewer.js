@@ -1016,6 +1016,34 @@
         }
       }
 
+      // パス4(下から上へ): 上に親のいないブロックだけ、子の中点に寄せ直す
+      // (アプリの LayoutEngine と同じ。v1.16。嫁・婿の実家の両親がパス2の位置に取り残されないように)
+      for (let rowGeneration = componentRows.length - 1; rowGeneration >= 0; rowGeneration--) {
+        const row = componentRows[rowGeneration];
+        const sweep = [];
+        for (let i = 0; i < row.length; i++) sweep.push(i);
+        for (let i = row.length - 1; i >= 0; i--) sweep.push(i);
+        sweep.forEach((blockIndex) => {
+          const block = row[blockIndex];
+          if (desiredCenter(block, parentsOf, true, rowGeneration) !== undefined) return;
+          const desired = desiredCenter(block, childrenOf, false, rowGeneration);
+          if (desired === undefined) return;
+          const width = blockWidth(block);
+          let lower = -Number.MAX_VALUE;
+          let upper = Number.MAX_VALUE;
+          if (blockIndex > 0) {
+            const previous = row[blockIndex - 1];
+            lower = centerX[previous[previous.length - 1]] + metrics.nodeWidth / 2 + metrics.blockGap + width / 2;
+          }
+          if (blockIndex < row.length - 1) {
+            const next = row[blockIndex + 1];
+            upper = centerX[next[0]] - metrics.nodeWidth / 2 - metrics.blockGap - width / 2;
+          }
+          if (!(lower <= upper)) return;
+          place(block, Math.min(Math.max(desired, lower), upper));
+        });
+      }
+
       const members = [];
       for (const row of componentRows) for (const block of row) for (const m of block) members.push(m);
       if (members.length === 0) continue;
